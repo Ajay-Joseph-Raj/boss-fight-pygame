@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Boss Fight</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #101018; color: #fff; font-family: system-ui, sans-serif; }
+  body { display: flex; justify-content: center; align-items: center; padding: 14px; }
+  .game { width: min(100%, 800px); text-align: center; }
+  h1 { margin: 0 0 8px; font-size: clamp(20px, 4vw, 28px); letter-spacing: 2px; }
+  canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; background: #000; border: 2px solid #777; image-rendering: pixelated; touch-action: none; }
+  .help { color: #c9c9d4; font-size: 13px; margin: 8px 0 12px; }
+  .controls { display: flex; justify-content: space-between; align-items: center; gap: 20px; max-width: 560px; margin: 0 auto; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 52px); gap: 5px; }
+  button { border: 1px solid #aaa; border-radius: 10px; background: #292938; color: white; font-size: 22px; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; }
+  button:active, button.active { background: #57577a; transform: scale(.97); }
+  .up { grid-column: 2; grid-row: 1; }
+  .left { grid-column: 1; grid-row: 2; }
+  .down { grid-column: 2; grid-row: 2; }
+  .right { grid-column: 3; grid-row: 2; }
+  .fire { width: 116px; height: 86px; background: #164b57; border-color: #45d9ed; font-size: 17px; }
+  .restart { display: none; margin: 12px auto 0; padding: 10px 22px; font-size: 16px; }
+  @media (hover: hover) and (pointer: fine) {
+    .controls { opacity: .75; }
+    .help { margin-bottom: 6px; }
+  }
+</style>
+</head>
+<body>
+<main class="game">
+  <h1>BOSS FIGHT</h1>
+  <canvas id="game" width="800" height="600" aria-label="Boss Fight game"></canvas>
+  <p class="help">PC: Arrow keys to move · Hold SPACE to shoot · R to restart<br>Phone: Use the buttons below</p>
+  <section class="controls" aria-label="Touch controls">
+    <div class="dpad">
+      <button class="up" data-key="up" aria-label="Move up">▲</button>
+      <button class="left" data-key="left" aria-label="Move left">◀</button>
+      <button class="down" data-key="down" aria-label="Move down">▼</button>
+      <button class="right" data-key="right" aria-label="Move right">▶</button>
+    </div>
+    <button class="fire" data-key="fire">FIRE</button>
+  </section>
+  <button class="restart" id="restart">PLAY AGAIN</button>
+</main>
+<script>
+(() => {
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const restartButton = document.getElementById("restart");
+
+  const W = 800, H = 600;
+  const box = { x: 200, y: 150, width: 400, height: 300 };
+  const keys = { left: false, right: false, up: false, down: false, fire: false };
+
+  let playerX, playerY, playerHP, bossHP, gameOver, victory;
+  let fireTimer, playerFireTimer;
+  let fallingBullets, aimedBullets, playerBullets;
+  let frame = 0;
+
+  function resetGame() {
+    playerX = 400;
+    playerY = 300;
+    playerHP = 20;
+    bossHP = 50;
+    gameOver = false;
+    victory = false;
+    fireTimer = 0;
+    playerFireTimer = 0;
+    fallingBullets = [[400, 200, 3], [300, 250, 5], [500, 300, 2]];
+    aimedBullets = [];
+    playerBullets = [];
+    restartButton.style.display = "none";
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x &&
+           a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function update() {
+    if (gameOver) return;
+
+    // Player movement
+    if (keys.left) playerX -= 5;
+    if (keys.right) playerX += 5;
+    if (keys.up) playerY -= 5;
+    if (keys.down) playerY += 5;
+
+    playerX = Math.max(box.x, Math.min(box.x + box.width - 30, playerX));
+    playerY = Math.max(box.y, Math.min(box.y + box.height - 30, playerY));
+
+    // Player shooting
+    playerFireTimer++;
+    if (keys.fire && playerFireTimer >= 20) {
+      playerFireTimer = 0;
+      playerBullets.push([playerX + 15, playerY]);
+    }
+
+    // Boss fires a bullet aimed at the player's current position
+    fireTimer++;
+    if (fireTimer >= 60) {
+      fireTimer = 0;
+      const dx = (playerX + 15) - 400;
+      const dy = (playerY + 15) - 75;
+      const distance = Math.hypot(dx, dy) || 1;
+      aimedBullets.push([400, 75, (dx / distance) * 4, (dy / distance) * 4]);
+    }
+
+    // Move player bullets and check boss collision
+    for (const bullet of playerBullets) bullet[1] -= 7;
+    const bossRect = { x: 350, y: 50, w: 100, h: 50 };
+    playerBullets = playerBullets.filter(bullet => {
+      const bulletRect = { x: bullet[0] - 5, y: bullet[1] - 5, w: 10, h: 10 };
+      if (rectsOverlap(bossRect, bulletRect)) {
+        bossHP--;
+        return false;
+      }
+      return bullet[1] >= 0;
+    });
+
+    // Move falling purple bullets
+    for (const bullet of fallingBullets) bullet[1] += bullet[2];
+    fallingBullets = fallingBullets.filter(bullet => bullet[1] <= H);
+
+    const playerRect = { x: playerX, y: playerY, w: 30, h: 30 };
+
+    // Purple bullet collisions
+    fallingBullets = fallingBullets.filter(bullet => {
+      const bulletRect = { x: bullet[0] - 8, y: bullet[1] - 8, w: 16, h: 16 };
+      if (rectsOverlap(playerRect, bulletRect)) {
+        playerHP--;
+        return false;
+      }
+      return true;
+    });
+
+    // Keep three falling bullets active
+    if (fallingBullets.length < 3) {
+      fallingBullets.push([220 + Math.random() * 360, 150, 2 + Math.random() * 4]);
+    }
+
+    // Move aimed yellow bullets and check collisions
+    aimedBullets = aimedBullets.filter(bullet => {
+      bullet[0] += bullet[2];
+      bullet[1] += bullet[3];
+      const bulletRect = { x: bullet[0] - 8, y: bullet[1] - 8, w: 16, h: 16 };
+      const hit = rectsOverlap(playerRect, bulletRect);
+      const outside = bullet[0] < 0 || bullet[0] > W || bullet[1] < 0 || bullet[1] > H;
+      if (hit) playerHP--;
+      return !hit && !outside;
+    });
+
+    if (playerHP <= 0) {
+      gameOver = true;
+      victory = false;
+    } else if (bossHP <= 0) {
+      gameOver = true;
+      victory = true;
+    }
+
+    if (gameOver) restartButton.style.display = "block";
+  }
+
+  function draw() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, H);
+
+    // Arena border
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+    // Boss and player
+    ctx.fillStyle = "#0000ff";
+    ctx.fillRect(350, 50, 100, 50);
+    ctx.fillStyle = "#ff3030";
+    ctx.fillRect(playerX, playerY, 30, 30);
+
+    // Bullets
+    for (const bullet of playerBullets) {
+      ctx.beginPath(); ctx.arc(bullet[0], bullet[1], 5, 0, Math.PI * 2);
+      ctx.fillStyle = "#00ffff"; ctx.fill();
+    }
+    for (const bullet of fallingBullets) {
+      ctx.beginPath(); ctx.arc(bullet[0], bullet[1], 8, 0, Math.PI * 2);
+      ctx.fillStyle = "rgb(150,0,150)"; ctx.fill();
+    }
+    for (const bullet of aimedBullets) {
+      ctx.beginPath(); ctx.arc(bullet[0], bullet[1], 8, 0, Math.PI * 2);
+      ctx.fillStyle = "rgb(255,200,0)"; ctx.fill();
+    }
+
+    // Health labels
+    ctx.fillStyle = "#fff";
+    ctx.font = "24px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("HP: " + playerHP, 20, 32);
+    ctx.textAlign = "right";
+    ctx.fillText("BOSS HP: " + bossHP, 780, 32);
+
+    if (gameOver) {
+      ctx.fillStyle = victory ? "#00ff66" : "#ff3030";
+      ctx.font = "bold 42px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(victory ? "YOU WIN!" : "GAME OVER", 400, 290);
+      ctx.fillStyle = "#fff";
+      ctx.font = "20px monospace";
+      ctx.fillText("Press R or tap PLAY AGAIN", 400, 330);
+    }
+  }
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function setKey(name, pressed, button) {
+    keys[name] = pressed;
+    if (button) button.classList.toggle("active", pressed);
+  }
+
+  document.querySelectorAll("[data-key]").forEach(button => {
+    const name = button.dataset.key;
+    button.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      setKey(name, true, button);
+    });
+    const release = event => {
+      event.preventDefault();
+      setKey(name, false, button);
+    };
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", () => setKey(name, false, button));
+  });
+
+  window.addEventListener("keydown", event => {
+    const map = {
+      ArrowLeft: "left", ArrowRight: "right",
+      ArrowUp: "up", ArrowDown: "down", Space: "fire"
+    };
+    if (map[event.code]) {
+      event.preventDefault();
+      keys[map[event.code]] = true;
+    }
+    if (event.code === "KeyR" && gameOver) resetGame();
+  });
+
+  window.addEventListener("keyup", event => {
+    const map = {
+      ArrowLeft: "left", ArrowRight: "right",
+      ArrowUp: "up", ArrowDown: "down", Space: "fire"
+    };
+    if (map[event.code]) keys[map[event.code]] = false;
+  });
+
+  restartButton.addEventListener("click", resetGame);
+  resetGame();
+  loop();
+})();
+</script>
+</body>
+</html>

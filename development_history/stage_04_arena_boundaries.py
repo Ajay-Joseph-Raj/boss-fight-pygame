@@ -1,0 +1,68 @@
+import pygame
+
+pygame.init()
+
+screen = pygame.display.set_mode((800, 600))
+pygame.display.set_caption("Boss Fight")
+
+player_x = 400
+player_y = 300
+
+box_x = 200
+box_y = 150
+box_width = 400
+box_height = 300
+
+running = True
+
+while running:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    keys = pygame.key.get_pressed()
+
+    if keys[pygame.K_LEFT]:
+        player_x = player_x - 5
+
+    if keys[pygame.K_RIGHT]:
+        player_x = player_x + 5
+
+    if keys[pygame.K_UP]:
+        player_y = player_y - 5
+
+    if keys[pygame.K_DOWN]:
+        player_y = player_y + 5
+
+    if player_x < 0:
+        player_x = 0
+
+    if player_x > 770:
+        player_x = 770
+
+    if player_y < 0:
+        player_y = 0
+
+    if player_y > 570:
+        player_y = 570
+
+    if player_x < box_x:
+        player_x = box_x
+
+    if player_x > box_x + box_width - 30:
+        player_x = box_x + box_width - 30
+
+    if player_y < box_y:
+        player_y = box_y
+
+    if player_y > box_y + box_height - 30:
+        player_y = box_y + box_height - 30
+
+    screen.fill((0, 0, 0))
+
+    pygame.draw.rect(screen,(255,255,255),(box_x, box_y, box_width, box_height),3)
+    pygame.draw.rect(screen,(0,0,255),(player_x, player_y, 30, 30))
+
+    pygame.display.flip()
+
+pygame.quit()
