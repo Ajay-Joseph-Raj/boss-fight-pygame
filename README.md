@@ -50,7 +50,7 @@ The Python version also uses Python's built-in `random` and `math` modules.
 2. Download or clone this repository.
 
    ```bash
-   git clone https://github.com/YOUR-USERNAME/boss-fight-pygame.git
+   git clone https://github.com/Ajay-Joseph-Raj/boss-fight-pygame.git
    cd boss-fight-pygame
    ```
 
