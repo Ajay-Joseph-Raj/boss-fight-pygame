@@ -90,10 +90,6 @@ The project started with a window displaying a basic square. I gradually added p
 
 The final Python version in `main.py` brings these parts together with multiple boss projectiles, aimed attacks, player shooting, boss HP, win and lose states, and restart functionality. Earlier stages are kept in `development_history/`.
 
-## Screenshots
-
-Screenshots or a short gameplay recording can be added to `docs/screenshots/`.
-
 ## What I learned
 
 Building this project gave me practical experience with Python, Pygame, keyboard input, game loops, movement, collision detection, projectiles, and basic game-state management.
